@@ -555,6 +555,11 @@ class AudioServer:
                     ch.error = "Dispositivo no encontrado"
                     self.log(f"{ch.name}: no se encontró «{src.get('device')}».", "WARN")
                     continue
+                if self._loopback_hears_monitor(src):
+                    st = self._open_process_loopback(ch)
+                    if st is not None:
+                        self.extra_streams.append(st)
+                        continue
                 dev_sr = int(d["defaultSampleRate"])
                 dev_ch = max(1, int(d["maxInputChannels"]))
                 buf = DriftBuffer(dev_ch, dev_sr, self.sr, self.block, ch.mode)
@@ -572,6 +577,35 @@ class AudioServer:
             except Exception as e:
                 ch.error = str(e)
                 self.log(f"{ch.name}: no se pudo abrir «{src.get('device')}»: {e}", "ERROR")
+
+    def _loopback_hears_monitor(self, src: Dict) -> bool:
+        """El loopback captura la misma salida de Windows por la que sale la escucha (🎧):
+        sin excluir a UltraCam, lo que se monitorea se grabaría dos veces (eco de ~50 ms).
+        Con ASIO la escucha no pasa por el mezclador de Windows y no hay bucle."""
+        if not src.get("loopback") or self.cfg.get("driver", "wasapi") == "asio":
+            return False
+        out = self.device_info.get("output")
+        return bool(out) and src.get("device") == out
+
+    def _open_process_loopback(self, ch: Channel):
+        """«Lo que suena» en todo Windows menos UltraCam (y sus procesos hijos, como este).
+        Devuelve el stream, o None si Windows no lo permite (se usa el loopback normal)."""
+        import process_loopback
+        if not process_loopback.supported():
+            self.log(f"{ch.name}: este Windows no permite excluir la escucha de la captura; "
+                     "puede oírse eco si monitoreas por la misma salida.", "WARN")
+            return None
+        buf = DriftBuffer(2, self.sr, self.sr, self.block, ch.mode)
+        try:
+            st = process_loopback.ProcessLoopbackStream(os.getppid(), self.sr, buf.push)
+            st.start_stream()
+        except Exception as e:
+            self.log(f"{ch.name}: no se pudo capturar sin UltraCam ({e}); se usa la captura normal.", "WARN")
+            return None
+        ch.buf = buf
+        self.log(f"{ch.name}: captura «{ch.source.get('device')}» sin la escucha de UltraCam "
+                 "(evita el eco al monitorear).", "AUDIO")
+        return st
 
     def _open_midi(self):
         """Conecta cada canal de instrumento a su entrada MIDI (o a todas) y a su canal MIDI."""

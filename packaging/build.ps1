@@ -105,6 +105,7 @@ if (Test-Path $AppDir) { Remove-Item -Recurse -Force $AppDir }
     --collect-all pedalboard `
     --collect-all obsws_python `
     --hidden-import audio_server `
+    --hidden-import process_loopback `
     --distpath $Dist --workpath (Join-Path $Build "pyi") --specpath $Build `
     (Join-Path $Root "main.py")
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller falló" }

@@ -2,6 +2,11 @@
 
 Las versiones siguen el formato `0.MENOR.PARCHE-beta`: la versión **menor** sube cuando hay funciones nuevas y la de **parche** cuando solo hay correcciones. La fuente de la versión es `APP_VERSION` en `gui.py`.
 
+## Próxima versión (sin publicar)
+
+### Corregido
+- **Sin eco al monitorear**: si el canal «Sistema» captura la misma salida por la que escuchas tu instrumento, ya no graba esa escucha. Antes la guitarra quedaba dos veces en la toma (eco de ~50 ms). Sigue grabando lo demás que suena en el PC (pista de acompañamiento, YouTube, DAW). Requiere Windows 10 2004 o posterior.
+
 ## 0.21.0-beta — 2026-10-04
 
 ### Nuevo

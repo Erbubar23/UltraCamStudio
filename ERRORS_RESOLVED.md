@@ -31,6 +31,7 @@ Este documento registra de forma exhaustiva los desafíos de ingeniería, incomp
 23. [E23: NVENC fallaba al comprimir con el FFmpeg de desarrollo](#e23-nvenc-fallaba-al-comprimir-con-el-ffmpeg-de-desarrollo)
 24. [E24: El monitor de video tapaba los paneles de la interfaz](#e24-el-monitor-de-video-tapaba-los-paneles-de-la-interfaz)
 25. [E25: Apagar una plataforma no cortaba su envío](#e25-apagar-una-plataforma-no-cortaba-su-envío)
+26. [E26: Eco en la toma al monitorear: «Sistema» grababa la escucha](#e26-eco-en-la-toma-al-monitorear-sistema-grababa-la-escucha)
 
 ---
 
@@ -497,6 +498,19 @@ Cada plataforma es una ruta propia de MediaMTX (`d_<id>`) que reenvía la señal
 
 ### Solución Implementada
 `MediaMtx.remove_relay()` usa `DELETE`. Se verificó con tres servidores RTMP locales: al apagar uno, ese deja de recibir y los otros dos y el codificador siguen sin cortes. Las claves nunca se escriben en la configuración ni en el registro: la URL viaja como `servidor#clave` y el registro la muestra como `servidor#•••`.
+
+## E26: Eco en la toma al monitorear: «Sistema» grababa la escucha
+
+### Síntoma
+Con la escucha (🎧) de la guitarra encendida, la toma tenía eco: la guitarra se oía dos veces, la segunda unos 50 ms después. Además, la sincronía con el teléfono podía correrse.
+
+### Causa Raíz
+El canal «Sistema» es el loopback («lo que suena») de la salida OUT 1-2 de la interfaz, que es la misma salida por la que el mezclador manda la escucha. El loopback grababa la guitarra ya procesada que salía a los audífonos, además de la entrada directa. En la toma real, la correlación entre ambas copias fue de 0,34 con 49 ms de retraso. La sincronía por pista guía tomaba «Sistema» como referencia, así que el bucle también la afectaba.
+
+### Solución Implementada
+Cuando un canal de loopback captura la misma salida de Windows que la escucha (driver Windows Audio), el servidor de audio usa la **captura por proceso** de Windows 10 2004+ (`ActivateAudioInterfaceAsync` sobre `VAD\Process_Loopback`, modo `PROCESS_LOOPBACK_MODE_EXCLUDE_TARGET_PROCESS_TREE`) excluyendo el árbol de procesos de UltraCam (`process_loopback.py`, solo ctypes). Se graba todo lo demás que suena en el PC (pista de acompañamiento, YouTube, DAW), pero no la escucha. Esta captura reúne el audio de **todas** las salidas, por eso solo se usa en ese caso; con otras salidas sigue el loopback normal por dispositivo. Si Windows no la permite, se vuelve al loopback normal con un aviso en el registro. Con ASIO no hace falta, porque la escucha no pasa por el mezclador de Windows.
+
+Verificado de punta a punta con la UMC 202HD: en la pista «Sistema» grabada por el motor, un tono reproducido desde el proceso de UltraCam quedó en 0 y el de otra app se grabó completo.
 
 ---
 *Documento actualizado y verificado para la versión UltraCam Studio Pro.*
