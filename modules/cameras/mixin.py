@@ -24,6 +24,8 @@ from modules.cameras import usb_apple
 
 
 class CamerasMixin:
+    MAX_STREAM_RETRIES = 3              # reconexiones automáticas antes de pedir ayuda al usuario
+
     def build_video_settings(self, parent, wrap=560):
         pad = {"padx": 4}
         # Cámara seleccionada

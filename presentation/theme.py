@@ -60,6 +60,7 @@ ICON: Dict[str, str] = {
     "chevron": "",
     "mic": "",
     "power": "",
+    "cut": "",
 }
 
 KIND_LABEL: Dict[str, str] = {
