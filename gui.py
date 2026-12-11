@@ -41,6 +41,7 @@ from modules.cameras.module import CamerasModule
 from modules.audio.module import AudioModule
 from modules.recording.module import RecordingModule
 from modules.general.module import GeneralModule
+from modules.editing.module import EditingModule
 from modules.streaming.module import StreamingModule
 
 # Lo que otros archivos y las pruebas siguen importando desde gui (antes vivía aquí)
@@ -167,7 +168,7 @@ class GalaxyCamApp(FrameMixin, ShellMixin, CamerasMixin, AudioMixin, RecordingMi
 
         # Los módulos del marco (riel, cajón y columna fija): cada uno en modules/<clave>/module.py
         self.modules = {m.spec.key: m for m in (CamerasModule(self), AudioModule(self), RecordingModule(self),
-                                                StreamingModule(self), GeneralModule(self))}
+                                                EditingModule(self), StreamingModule(self), GeneralModule(self))}
         self._build_layout()
         self._paint_vcam()
         self._init_audio()

@@ -601,6 +601,62 @@ class TestAudioEngineServer(unittest.TestCase):
             buf.push(chunk)
         self.assertLessEqual(buf.count, buf.max_frames)
 
+    def test_loopback_of_monitor_output_excludes_ultracam(self):
+        """«Sistema» capturaba la misma salida que la escucha: la guitarra con efectos
+        entraba dos veces en la toma (~49 ms después) y se oía eco."""
+        srv = self._server([])
+        srv.cfg = {"driver": "wasapi"}
+        srv.device_info = {"output": "OUT 1-2 (UMC)"}
+        same = {"kind": "device", "device": "OUT 1-2 (UMC)", "loopback": True}
+        self.assertTrue(srv._loopback_hears_monitor(same))
+        self.assertFalse(srv._loopback_hears_monitor(dict(same, device="Altavoces")))
+        self.assertFalse(srv._loopback_hears_monitor(dict(same, loopback=False)))   # micrófono
+        srv.device_info = {"output": None}                                          # sin escucha
+        self.assertFalse(srv._loopback_hears_monitor(same))
+        srv.cfg = {"driver": "asio"}                       # ASIO no pasa por el mezclador de Windows
+        srv.device_info = {"output": "OUT 1-2 (UMC)"}
+        self.assertFalse(srv._loopback_hears_monitor(same))
+
+    def test_process_loopback_falls_back_when_unavailable(self):
+        from unittest import mock
+        import process_loopback
+        from audio_server import Channel
+        srv = self._server([])
+        ch = Channel({"id": "s", "name": "Sistema", "source": {"kind": "device", "device": "x", "loopback": True}})
+        with mock.patch.object(process_loopback, "supported", return_value=False):
+            self.assertIsNone(srv._open_process_loopback(ch))
+        with mock.patch.object(process_loopback.ProcessLoopbackStream, "start_stream",
+                               side_effect=RuntimeError("0x80070005")):
+            self.assertIsNone(srv._open_process_loopback(ch))
+        self.assertIsNone(ch.buf)                          # queda para el loopback normal
+
+    def test_process_loopback_structures(self):
+        import ctypes
+        import process_loopback as pl
+        self.assertEqual(ctypes.sizeof(pl.ACTIVATION_PARAMS), 12)
+        self.assertEqual(ctypes.sizeof(pl.WAVEFORMATEX), 18)
+        self.assertEqual(ctypes.sizeof(pl.GUID), 16)
+        g = pl.GUID.parse("1CB9AD4C-DBFA-4c32-B178-C2F568A703B2")
+        self.assertEqual((g.Data1, g.Data2, g.Data3, bytes(g.Data4)),
+                         (0x1CB9AD4C, 0xDBFA, 0x4C32, bytes.fromhex("B178C2F568A703B2")))
+
+    @unittest.skipUnless(sys.platform == "win32", "solo Windows")
+    def test_process_loopback_opens_and_closes(self):
+        """Abre la captura real sin UltraCam (no reproduce nada) y la cierra."""
+        import process_loopback as pl
+        if not pl.supported():
+            self.skipTest("Windows anterior a 2004")
+        got = []
+        st = pl.ProcessLoopbackStream(os.getpid(), 48000, got.append)
+        try:
+            st.start_stream()
+        except RuntimeError as e:
+            self.skipTest(f"sin dispositivo de audio: {e}")
+        import time
+        time.sleep(0.3)
+        st.close()
+        self.assertTrue(all(len(b) % 4 == 0 for b in got))
+
     def test_recording_writes_master_and_one_track_per_channel(self):
         import wave
         import numpy as np
